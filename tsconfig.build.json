@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "outDir": "./build",
+    "rootDir": "./src",
+    "module": "CommonJS",
+    "target": "ES2019",
+    "strict": true
+  },
+  "include": ["src"],
+  "exclude": ["**/__tests__/**", "**/*.test.ts"]
+}
