@@ -1,6 +1,6 @@
 import fs from 'fs';
-import { Compiler, RspackPluginInstance } from "@rspack/core";
 import path from 'path';
+import { Compiler, RspackPluginInstance } from "@rspack/core";
 
 type Options = {
     /**
@@ -24,16 +24,29 @@ type Options = {
      * What kind of logs you will get
      */
     mode?: 'error' | 'warn';
+    /**
+     * exceptions that will not be checked, plugin already has a default value:
+     * 
+     * node_modules, assets, images, types, intefaces, styles file and directories
+     */
+    exceptions?: string[];
 };
 /**
- * empty settings of modules rules
+ * empty settings of modules rules map
  */
-const settings = {
+const settings: Record<'allow' | 'deny', string[]> = {
     allow: [],
     deny: [],
 } as const;
 /**
- * empty template of project rules
+ * type for rules map
+ */
+type RulesMap = {
+    layers: Record<string, typeof settings>;
+    mode: Options['mode'];
+};
+/**
+ * empty template of project rules map
  */
 const template = {
     layers: {
@@ -50,18 +63,15 @@ const template = {
     mode: 'warn',
 } as const;
 /**
- * @type of guard fn to validate received file by path
+ * dependecies exceptions
  */
-type GuardExpectation = {
-    layers: {
-        [key: string]: typeof settings;
-    };
-    mode: Options['mode'];
-};
+const exceptions = ['node_modules', 'assets', '.css', '.scss', 'styles', 'style', 'images', 'types', 'type', 'inteface', 'intefaces'];
 /**
- * @function guard to validate received file by path
+ * @function guard validates received file by path
  */
-const isValidSchema = (value: object): value is GuardExpectation => (
+const isValidSchema = (value: unknown): value is RulesMap => (
+    !!value &&
+    typeof value === 'object' &&
     'mode' in value &&
     'layers' in value && 
     typeof value.layers === 'object' &&
@@ -71,21 +81,43 @@ const isValidSchema = (value: object): value is GuardExpectation => (
         typeof layer === 'object' && 'allow' in layer && 'deny' in layer 
             && Array.isArray(layer.allow) && Array.isArray(layer.deny))
 ); 
+/**
+ * @function resolveLayer normilize module resource
+ */
+function resolveLayer(resource: string, layers: Record<string, unknown>) {
+  const normalized = resource.replace(/\\/g, '/');
+
+  for (const layer of Object.keys(layers)) {
+    if (normalized.includes(`/src/${layer}/`)) {
+      return layer;
+    }
+  }
+
+  return null;
+}
+
 export class BuildFirewallPlugin implements RspackPluginInstance {
 
-    private readonly config: Required<Options> = {
+    private readonly config: Required<Options> & { layers: RulesMap['layers'] } = {
         path: '',
-        mode: 'warn',
+        exceptions,
         report: false,
         generateFile: false,
+        mode: template.mode,
+        layers: template.layers,
         name: 'build-firewall-plugin.rules.json',
     };
+
+    private shouldRunAgain: boolean = false;
 
     constructor (options?: Options) {
         this.config = { ...this.config, ...(Boolean(options) && { ...options }) };
     };
 
     apply (compiler: Compiler) {
+
+        this.shouldRunAgain = false;
+
         compiler.hooks.thisCompilation.tap('BuildFirewallPluginThisCompilation', (compilation) => {
             compilation.hooks.finishModules.tap('BuildFirewallPluginThisCompilationFinishModules', (modules) => {
                 /**
@@ -95,7 +127,10 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                     try {
                         const pathToFile = path.resolve(__dirname, this.config.name);
                         fs.writeFileSync(pathToFile, JSON.stringify(template));
+                        this.shouldRunAgain = true;
+                        this.config.path = pathToFile;
                         console.log(`Created a template of ${this.config.name} file successfully`);
+                        console.log(`Check and edit a ${this.config.name} file if it is not passing for your project`);
                     }
                     catch (e) {
                         console.error(`Could not create a rules file: \n ${e}`);
@@ -126,7 +161,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                             return;
                         };
 
-                        const hasValidSchema = isValidSchema(parsedFile as object);
+                        const hasValidSchema = isValidSchema(parsedFile);
                         if(!hasValidSchema) {
                             console.error(`Your ${this.config.name} file value is not valid schema, it has to be like this: \n 
                                 { 
@@ -139,6 +174,9 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                             return;
                         };
 
+                        this.config.layers = parsedFile.layers;
+                        this.config.mode = parsedFile.mode || 'warn';
+
                         console.log(`Your ${this.config.name} file is valid!`);
                     } 
                     catch (e) {
@@ -146,6 +184,50 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                         return;
                     };
                 };
+
+                if(this.shouldRunAgain) return;
+
+                /**
+                 * plugin logic
+                 */
+
+                const graph = compilation.moduleGraph;
+                
+                for (const module of modules) {
+                    const fromResource = module.nameForCondition();
+                    if (!fromResource) continue;
+
+                    const fromLayer = resolveLayer(fromResource, this.config.layers);
+                    if (!fromLayer) continue;
+
+                    for (const dependency of module.dependencies) {
+                        const toModule = compilation.moduleGraph.getModule(dependency);
+                        const toModuleResource = toModule?.nameForCondition();
+                        if (!toModuleResource) continue;
+
+                        const isException = this.config.exceptions.some(e => toModuleResource.includes(e));
+                        if (isException) {
+                            continue;
+                        }
+
+                        const toLayer = resolveLayer(toModuleResource, this.config.layers);
+                        if (!toLayer) continue;
+
+                        if (fromLayer === toLayer && fromResource === toModuleResource) {
+                            continue;
+                        }
+
+                        const rules = this.config.layers[fromLayer];
+                        if (!rules) continue;
+
+                        const isDenided = rules.deny.includes(toLayer);
+                        const isAllowed = rules.allow.includes(toLayer);
+
+                        if(isDenided || !isAllowed) {
+                            /** report */
+                        }
+                    }
+                }
             });
         });
     };
