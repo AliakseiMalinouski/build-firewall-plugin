@@ -234,6 +234,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                             return;
                         };
 
+                        this.config.rules = parsedFile.rules;
                         this.config.layers = parsedFile.layers;
                         this.config.mode = parsedFile.mode || 'warn';
 
