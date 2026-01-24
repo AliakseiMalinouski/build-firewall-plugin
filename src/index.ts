@@ -42,7 +42,8 @@ type Options = {
  * @type for rules map
  */
 type RulesMap = {
-    layers: Record<string, typeof settings>;
+    layers: string[];
+    rules: Record<string, typeof settings>;
     mode: Options['mode'];
 };
 /**
@@ -50,6 +51,7 @@ type RulesMap = {
  */
 type InnerOptions = { 
     layers: RulesMap['layers'];
+    rules: Record<string, typeof settings>
 };
 /**
  * empty settings of modules rules map
@@ -62,16 +64,9 @@ const settings: Record<'allow' | 'deny', string[]> = {
  * empty template of project rules map
  */
 const template = {
-    layers: {
-        ui: settings,
-        lib: settings,
-        hooks: settings,
-        pages: settings,
-        models: settings,
-        widgets: settings,
+    layers: [] as string[],
+    rules: {
         services: settings,
-        components: settings,
-        declarations: settings,
     },
     mode: 'warn',
 } as const;
@@ -82,18 +77,23 @@ const exceptions = ['node_modules', 'assets', '.css', '.scss', 'styles', 'style'
 /**
  * @function guard validates received file by path
  */
-const isValidSchema = (value: unknown): value is RulesMap => (
-    !!value &&
-    typeof value === 'object' &&
-    'mode' in value &&
-    'layers' in value && 
-    typeof value.layers === 'object' &&
-    Object.keys(value.layers ?? {}).length > 0 &&
-    (value.mode === 'warn' || value.mode === 'error') &&
-    Object.entries(value.layers ?? {}).every(([_, layer]) => 
-        typeof layer === 'object' && 'allow' in layer && 'deny' in layer 
-            && Array.isArray(layer.allow) && Array.isArray(layer.deny))
-); 
+const isValidSchema = (v: unknown): v is RulesMap => {
+    return (
+        !!v && typeof v === 'object' &&
+        'layers' in v && 'rules' in v && 'mode' in v &&
+        Array.isArray(v.layers) &&
+        v.layers.every((l: unknown) => typeof l === 'string') &&
+        !!v.rules && typeof v.rules === 'object' &&
+        Object.values(v.rules).every(
+        (r: unknown) =>
+            !!r &&
+            typeof r === 'object' &&
+            'deny' in r && 'allow' in r &&
+            Array.isArray(r.allow) &&
+            Array.isArray(r.deny)
+        ) && (v.mode === 'warn' || v.mode === 'error')
+  );
+};
 /**
  * @type params for prepareOutput function
  */
@@ -121,17 +121,17 @@ type PrepareOutputParams = {
 /**
  * @function resolveLayer normilizes module resource
  */
-function resolveLayer(resource: string, layers: Record<string, unknown>) {
+function resolveLayer(resource: string, layers: string[]) {
   const normalized = resource.replace(/\\/g, '/');
 
-  for (const layer of Object.keys(layers)) {
+  for (const layer of layers) {
     if (normalized.includes(`/src/${layer}/`)) {
       return layer;
     }
   }
 
   return null;
-};
+}
 /**
  * @function prepareOutput is for object type output
  */
@@ -159,6 +159,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
         mode: template.mode,
         outputType: 'default',
         layers: template.layers,
+        rules: template.rules,
         name: 'build-firewall-plugin.rules.json',
     };
 
@@ -283,7 +284,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                             continue;
                         }
 
-                        const rules = this.config.layers[fromLayer];
+                        const rules = this.config.rules[fromLayer];
                         if (!rules) continue;
 
                         const isDenied = rules.deny.includes(toLayer);

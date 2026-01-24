@@ -43,13 +43,13 @@ module.exports = {
 // my-project-rules.json
 
 {
-  "layers": {
+  "layers": ["services", "models", "widgets"],
+  "rules": {
     "services": {
       "allow": ["models"],
       "deny": ["widgets"]
     }
-  },
-  "mode": "warn"
+  }
 }
 
 ```
