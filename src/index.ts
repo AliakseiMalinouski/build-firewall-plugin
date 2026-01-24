@@ -2,6 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import { Compiler, RspackPluginInstance } from "@rspack/core";
 
+/**
+ * @type for plugin input options
+ */
 type Options = {
     /**
      * Path to your JSON file with project rules
@@ -30,6 +33,23 @@ type Options = {
      * node_modules, assets, images, types, intefaces, styles file and directories
      */
     exceptions?: string[];
+    /**
+     * type of output
+     */
+    outputType?: 'default' | 'object';
+};
+/**
+ * @type for rules map
+ */
+type RulesMap = {
+    layers: Record<string, typeof settings>;
+    mode: Options['mode'];
+};
+/**
+ * @type for inner plugin config options
+ */
+type InnerOptions = { 
+    layers: RulesMap['layers'];
 };
 /**
  * empty settings of modules rules map
@@ -38,13 +58,6 @@ const settings: Record<'allow' | 'deny', string[]> = {
     allow: [],
     deny: [],
 } as const;
-/**
- * type for rules map
- */
-type RulesMap = {
-    layers: Record<string, typeof settings>;
-    mode: Options['mode'];
-};
 /**
  * empty template of project rules map
  */
@@ -82,7 +95,31 @@ const isValidSchema = (value: unknown): value is RulesMap => (
             && Array.isArray(layer.allow) && Array.isArray(layer.deny))
 ); 
 /**
- * @function resolveLayer normilize module resource
+ * @type params for prepareOutput function
+ */
+type PrepareOutputParams = {
+    /**
+     * how many modules have checked;
+     */
+    modules: number;
+    /**
+     * how many warnings have received
+     */
+    warnings: number;
+    /**
+     * total amount of modules in final build
+     */
+    total: number;
+    /**
+     * what kind and how many layers have checked
+     */
+    layers: {
+        amount: number;
+        items: string[];
+    };
+};
+/**
+ * @function resolveLayer normilizes module resource
  */
 function resolveLayer(resource: string, layers: Record<string, unknown>) {
   const normalized = resource.replace(/\\/g, '/');
@@ -94,16 +131,34 @@ function resolveLayer(resource: string, layers: Record<string, unknown>) {
   }
 
   return null;
-}
-
+};
+/**
+ * @function prepareOutput is for object type output
+ */
+function prepareOutput (params: PrepareOutputParams) {
+    const { total, modules, warnings, layers } = params;
+    return {
+        plugin: 'Build Firewall Plugin',
+        message_type: 'output',
+        hooks: ['thisCompilation', 'finishModules'],
+        warnings: params.warnings,
+        modules_checked: params.modules,
+        total_modules: params.total,
+        layers: {
+        amount: params.layers.amount,
+        kind: params.layers.items,
+        },
+    };
+};
 export class BuildFirewallPlugin implements RspackPluginInstance {
 
-    private readonly config: Required<Options> & { layers: RulesMap['layers'] } = {
+    private readonly config: Required<Options> & InnerOptions = {
         path: '',
         exceptions,
         report: false,
         generateFile: false,
         mode: template.mode,
+        outputType: 'default',
         layers: template.layers,
         name: 'build-firewall-plugin.rules.json',
     };
@@ -120,17 +175,19 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
 
         compiler.hooks.thisCompilation.tap('BuildFirewallPluginThisCompilation', (compilation) => {
             compilation.hooks.finishModules.tap('BuildFirewallPluginThisCompilationFinishModules', (modules) => {
+                console.log('[Build Firewall Plugin] Starting... \n');
                 /**
                  * Creating or Validating a rules file
                  */
+
+                const pathToFile = path.resolve(compiler.context, this.config.name);
                 if(!this.config.path) {
                     try {
-                        const pathToFile = path.resolve(compiler.context, this.config.name);
                         fs.writeFileSync(pathToFile, JSON.stringify(template));
                         this.shouldRunAgain = true;
                         this.config.path = pathToFile;
-                        console.log(`[Build Firewall Plugin] Created a template of ${this.config.name} file successfully`);
-                        console.log(`[Build Firewall Plugin] Check and edit a ${this.config.name} file if it is not passing for your project`);
+                        console.log(`[Build Firewall Plugin] Created a template of ${this.config.name} file successfully \n`);
+                        console.log(`[Build Firewall Plugin] Check and edit a ${this.config.name} file if it is not passing for your project \n`);
                     }
                     catch (e) {
                         console.error(`[Build Firewall Plugin] Could not create a rules file: \n ${e}`);
@@ -139,25 +196,24 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                 }
                 else {
                     try {
-                        const pathToFile = path.resolve(compiler.context, this.config.name);
                         const rawFile = fs.readFileSync(pathToFile).toString();
                         const extention = path.extname(pathToFile);
 
                         const isJSON = extention.endsWith('.json');
                         if(!isJSON) {
-                            console.error(`[Build Firewall Plugin] Your ${this.config.name} file is not a JSON`);
+                            console.error(`[Build Firewall Plugin] Your ${this.config.name} file is not a JSON \n`);
                             return;
                         };
 
                         if(rawFile.length < 0) {
-                            console.error(`[Build Firewall Plugin] Your ${this.config.name} file is empty`);
+                            console.error(`[Build Firewall Plugin] Your ${this.config.name} file is empty \n`);
                             return;
                         };
 
                         const parsedFile: unknown = JSON.parse(rawFile);
                         const isObject = typeof parsedFile === 'object';
                         if(!isObject) {
-                            console.error(`[Build Firewall Plugin] Your ${this.config.name} file value is not an object`);
+                            console.error(`[Build Firewall Plugin] Your ${this.config.name} file value is not an object \n`);
                             return;
                         };
 
@@ -170,17 +226,17 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                                         mode: 'warn'
                                     } 
                                 }
-                            `);
+                            \n`);
                             return;
                         };
 
                         this.config.layers = parsedFile.layers;
                         this.config.mode = parsedFile.mode || 'warn';
 
-                        console.log(`[Build Firewall Plugin] Your ${this.config.name} file is valid!`);
+                        console.log(`[Build Firewall Plugin] Your ${this.config.name} file is valid! \n`);
                     } 
                     catch (e) {
-                        console.error(`[Build Firewall Plugin] Error while validating your ${this.config.name} file \n ${e}`);
+                        console.error(`[Build Firewall Plugin] Error while validating your ${this.config.name} file \n ${e} \n`);
                         return;
                     };
                 };
@@ -190,6 +246,12 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                 /**
                  * plugin logic
                  */
+                
+                let checkedModules = 0;
+                let warningsAmount = 0;
+                let totalModules = Array.from(modules).length;
+                const outputLayers = Object.keys(this.config.layers);
+
                 for (const module of modules) {
                     const fromResource = module.nameForCondition();
                     if (!fromResource) continue;
@@ -229,13 +291,33 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                         const hasAllow = rules.allow.length > 0;
                         const isAllowed = !hasAllow || rules.allow.includes(toLayer);
 
+                        checkedModules++;
+
                         if (isDenied || !isAllowed) {
                             seen.add(moduleKey);
-                            console.log(
-                                `[Build Firewall Plugin] Module ${toModuleResource} is not allowed to import in ${fromResource}`
-                            );
+
+                            warningsAmount++;
+
+                            if(this.config.outputType === 'default') {
+                                console.log(
+                                    `\n [Build Firewall Plugin] Module ${toModuleResource} is not allowed to import in ${fromResource} \n`
+                                );
+                            }
                         }
                     }
+                }
+
+                if(this.config.outputType === 'object') {
+                    const output = prepareOutput({
+                        total: totalModules,
+                        modules: checkedModules,
+                        warnings: warningsAmount,
+                        layers: {
+                            items: outputLayers,
+                            amount: outputLayers.length,
+                        },
+                    });
+                    console.log(JSON.stringify(output, null, 2));
                 }
             });
         });
