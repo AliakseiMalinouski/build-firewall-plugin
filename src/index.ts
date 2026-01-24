@@ -136,7 +136,6 @@ function resolveLayer(resource: string, layers: Record<string, unknown>) {
  * @function prepareOutput is for object type output
  */
 function prepareOutput (params: PrepareOutputParams) {
-    const { total, modules, warnings, layers } = params;
     return {
         plugin: 'Build Firewall Plugin',
         message_type: 'output',
@@ -145,8 +144,8 @@ function prepareOutput (params: PrepareOutputParams) {
         modules_checked: params.modules,
         total_modules: params.total,
         layers: {
-        amount: params.layers.amount,
-        kind: params.layers.items,
+            amount: params.layers.amount,
+            kind: params.layers.items,
         },
     };
 };
