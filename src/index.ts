@@ -177,7 +177,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                         this.config.layers = parsedFile.layers;
                         this.config.mode = parsedFile.mode || 'warn';
 
-                        console.log(`Your ${this.config.name} file is valid!`);
+                        console.log(`[Build Firewall Plugin] Your ${this.config.name} file is valid!`);
                     } 
                     catch (e) {
                         console.error(`[Build Firewall Plugin] Error while validating your ${this.config.name} file \n ${e}`);
@@ -197,10 +197,17 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                     const fromLayer = resolveLayer(fromResource, this.config.layers);
                     if (!fromLayer) continue;
 
+                    const seen = new Set();
+
                     for (const dependency of module.dependencies) {
                         const toModule = compilation.moduleGraph.getModule(dependency);
                         const toModuleResource = toModule?.nameForCondition();
                         if (!toModuleResource) continue;
+
+                        const moduleKey = `${fromResource}::${toModuleResource}`;
+                        const hasLogged = seen.has(moduleKey);
+
+                        if(hasLogged) continue;
 
                         const isException = this.config.exceptions.some(e => toModuleResource.includes(e));
                         if (isException) {
@@ -218,11 +225,15 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                         const rules = this.config.layers[fromLayer];
                         if (!rules) continue;
 
-                        const isDenided = rules.deny.includes(toLayer);
-                        const isAllowed = rules.allow.includes(toLayer);
+                        const isDenied = rules.deny.includes(toLayer);
+                        const hasAllow = rules.allow.length > 0;
+                        const isAllowed = !hasAllow || rules.allow.includes(toLayer);
 
-                        if(isDenided || !isAllowed) {
-                            console.log(`[Build Firewall Plugin] Dependency ${toModuleResource} is not allowed to import in ${fromResource}`);
+                        if (isDenied || !isAllowed) {
+                            seen.add(moduleKey);
+                            console.log(
+                                `[Build Firewall Plugin] Module ${toModuleResource} is not allowed to import in ${fromResource}`
+                            );
                         }
                     }
                 }
