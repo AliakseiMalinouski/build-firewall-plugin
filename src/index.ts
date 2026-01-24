@@ -299,7 +299,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
 
                             if(this.config.outputType === 'default') {
                                 console.log(
-                                    `\n [Build Firewall Plugin] Module ${toModuleResource} is not allowed to import in ${fromResource} \n`
+                                    `\n [Build Firewall Plugin] Module ${fromResource} is not allowed to import in ${toModuleResource} \n`
                                 );
                             }
                         }
