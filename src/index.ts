@@ -174,7 +174,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
 
         compiler.hooks.thisCompilation.tap('BuildFirewallPluginThisCompilation', (compilation) => {
             compilation.hooks.finishModules.tap('BuildFirewallPluginThisCompilationFinishModules', (modules) => {
-                console.log('[Build Firewall Plugin] Starting... \n');
+                console.log('[Build Firewall Plugin] Starting...');
                 /**
                  * Creating or Validating a rules file
                  */
@@ -185,7 +185,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                         fs.writeFileSync(pathToFile, JSON.stringify(template));
                         this.shouldRunAgain = true;
                         this.config.path = pathToFile;
-                        console.log(`[Build Firewall Plugin] Created a template of ${this.config.name} file successfully \n`);
+                        console.log(`[Build Firewall Plugin] Created a template of ${this.config.name} file successfully`);
                         console.log(`[Build Firewall Plugin] Check and edit a ${this.config.name} file if it is not passing for your project \n`);
                     }
                     catch (e) {
@@ -299,7 +299,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
 
                             if(this.config.outputType === 'default') {
                                 console.log(
-                                    `\n [Build Firewall Plugin] Module ${fromResource} is not allowed to import in ${toModuleResource} \n`
+                                    `\n [Build Firewall Plugin] Module ${fromResource} imports forbidden module ${toModuleResource} \n`
                                 );
                             }
                         }
