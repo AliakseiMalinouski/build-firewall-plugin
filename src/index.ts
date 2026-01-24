@@ -125,7 +125,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                  */
                 if(!this.config.path) {
                     try {
-                        const pathToFile = path.resolve(__dirname, this.config.name);
+                        const pathToFile = path.resolve(compiler.context, this.config.name);
                         fs.writeFileSync(pathToFile, JSON.stringify(template));
                         this.shouldRunAgain = true;
                         this.config.path = pathToFile;
@@ -139,7 +139,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                 }
                 else {
                     try {
-                        const pathToFile = path.resolve(__dirname, this.config.name);
+                        const pathToFile = path.resolve(compiler.context, this.config.name);
                         const rawFile = fs.readFileSync(pathToFile).toString();
                         const extention = path.extname(pathToFile);
 
