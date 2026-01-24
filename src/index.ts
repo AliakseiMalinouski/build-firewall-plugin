@@ -129,11 +129,11 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                         fs.writeFileSync(pathToFile, JSON.stringify(template));
                         this.shouldRunAgain = true;
                         this.config.path = pathToFile;
-                        console.log(`Created a template of ${this.config.name} file successfully`);
-                        console.log(`Check and edit a ${this.config.name} file if it is not passing for your project`);
+                        console.log(`[Build Firewall Plugin] Created a template of ${this.config.name} file successfully`);
+                        console.log(`[Build Firewall Plugin] Check and edit a ${this.config.name} file if it is not passing for your project`);
                     }
                     catch (e) {
-                        console.error(`Could not create a rules file: \n ${e}`);
+                        console.error(`[Build Firewall Plugin] Could not create a rules file: \n ${e}`);
                         return;
                     };
                 }
@@ -145,25 +145,25 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
 
                         const isJSON = extention.endsWith('.json');
                         if(!isJSON) {
-                            console.error(`Your ${this.config.name} file is not a JSON`);
+                            console.error(`[Build Firewall Plugin] Your ${this.config.name} file is not a JSON`);
                             return;
                         };
 
                         if(rawFile.length < 0) {
-                            console.error(`Your ${this.config.name} file is empty`);
+                            console.error(`[Build Firewall Plugin] Your ${this.config.name} file is empty`);
                             return;
                         };
 
                         const parsedFile: unknown = JSON.parse(rawFile);
                         const isObject = typeof parsedFile === 'object';
                         if(!isObject) {
-                            console.error(`Your ${this.config.name} file value is not an object`);
+                            console.error(`[Build Firewall Plugin] Your ${this.config.name} file value is not an object`);
                             return;
                         };
 
                         const hasValidSchema = isValidSchema(parsedFile);
                         if(!hasValidSchema) {
-                            console.error(`Your ${this.config.name} file value is not valid schema, it has to be like this: \n 
+                            console.error(`[Build Firewall Plugin] Your ${this.config.name} file value is not valid schema, it has to be like this: \n 
                                 { 
                                     layers: { 
                                         [name]: { allow: [], deny: [] },
@@ -180,7 +180,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                         console.log(`Your ${this.config.name} file is valid!`);
                     } 
                     catch (e) {
-                        console.error(`Error while validating your ${this.config.name} file \n ${e}`);
+                        console.error(`[Build Firewall Plugin] Error while validating your ${this.config.name} file \n ${e}`);
                         return;
                     };
                 };
@@ -222,7 +222,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                         const isAllowed = rules.allow.includes(toLayer);
 
                         if(isDenided || !isAllowed) {
-                            console.log(`Dependency ${toModuleResource} is not allowed to import in ${fromResource}`);
+                            console.log(`[Build Firewall Plugin] Dependency ${toModuleResource} is not allowed to import in ${fromResource}`);
                         }
                     }
                 }
