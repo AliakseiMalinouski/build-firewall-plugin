@@ -1,6 +1,6 @@
 {
   "name": "build-firewall-plugin",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "commonjs",
   "license": "MIT",
   "main": "build/index.js",
