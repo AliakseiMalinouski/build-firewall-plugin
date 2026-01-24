@@ -190,9 +190,6 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                 /**
                  * plugin logic
                  */
-
-                const graph = compilation.moduleGraph;
-                
                 for (const module of modules) {
                     const fromResource = module.nameForCondition();
                     if (!fromResource) continue;
@@ -213,7 +210,8 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                         const toLayer = resolveLayer(toModuleResource, this.config.layers);
                         if (!toLayer) continue;
 
-                        if (fromLayer === toLayer && fromResource === toModuleResource) {
+                        const selfImport = fromLayer === toLayer && fromResource === toModuleResource;
+                        if (selfImport) {
                             continue;
                         }
 
@@ -224,7 +222,7 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                         const isAllowed = rules.allow.includes(toLayer);
 
                         if(isDenided || !isAllowed) {
-                            /** report */
+                            console.log(`Dependency ${toModuleResource} is not allowed to import in ${fromResource}`);
                         }
                     }
                 }
