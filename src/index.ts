@@ -220,12 +220,16 @@ export class BuildFirewallPlugin implements RspackPluginInstance {
                         const hasValidSchema = isValidSchema(parsedFile);
                         if(!hasValidSchema) {
                             console.error(`[Build Firewall Plugin] Your ${this.config.name} file value is not valid schema, it has to be like this: \n 
-                                { 
-                                    layers: { 
-                                        [name]: { allow: [], deny: [] },
-                                        mode: 'warn'
-                                    } 
-                                }
+                            ${JSON.stringify({
+                                layers: [],
+                                rules: {
+                                    layer_name: {
+                                        allow: [],
+                                        deny: [],
+                                    },
+                                },
+                                mode: 'warn'
+                            })}
                             \n`);
                             return;
                         };
