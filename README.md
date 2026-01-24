@@ -37,15 +37,30 @@ module.exports = {
 
 ```
 
+## 📋 Rules file example
+
+```ts
+// my-project-rules.json
+
+{
+  "layers": {
+    "services": {
+      "allow": ["models"],
+      "deny": ["widgets"]
+    }
+  },
+  "mode": "warn"
+}
+
+```
+
 ## 💾 Output Example
 
 ```bash
 [Build Firewall Plugin] Starting... 
 [Build Firewall Plugin] Your build-firewall-plugin.rules.json file is valid! 
 
-[Build Firewall Plugin] Module /src/services/api.ts imports forbidden module /src/ui/icon.tsx
-
-[Build Firewall Plugin] Module /src/router/index.ts imports forbidden module /src/models/api.ts
+[Build Firewall Plugin] Module /src/services/api.ts imports forbidden module /src/widgets/main.ts
 
 ```
 
